@@ -1,0 +1,75 @@
+# AuditAnchor-PG - DEVELOPMENT PostgreSQL "hosts" (Docker Desktop on Windows 11, WSL 2 backend).
+#
+# Two independent PostgreSQL servers model the proposal's two machines:
+#   db-host     the audited database host ("under attack")   -> 127.0.0.1:${AA_DB_PORT}
+#   trust-host  the trust host's own store (findings etc.)    -> 127.0.0.1:${AA_TRUST_STORE_PORT}
+# They have separate volumes, networks, superuser accounts and passwords.
+#
+# Not a security boundary: both containers run on one workstation. Ports are published on
+# loopback only. No credentials are stored here; they come from .env (git-ignored).
+# Use scripts\windows\dev-env.ps1 rather than calling compose by hand.
+name: auditanchor-dev
+
+x-postgres-common: &postgres-common
+  image: postgres:16
+  restart: "no"
+  security_opt:
+    - no-new-privileges:true
+  shm_size: 128mb
+  command:
+    - postgres
+    - -c
+    - password_encryption=scram-sha-256
+    - -c
+    - log_connections=on
+    - -c
+    - log_disconnections=on
+
+services:
+  db-host:
+    <<: *postgres-common
+    container_name: auditanchor-dev-db-host
+    environment:
+      POSTGRES_USER: ${AA_ADMIN_USER:?set AA_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${AA_ADMIN_PASSWORD:?set AA_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${AA_DB_PORT:-54321}:5432"
+    volumes:
+      - db-host-data:/var/lib/postgresql/data
+    networks: [db-host-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  trust-host:
+    <<: *postgres-common
+    container_name: auditanchor-dev-trust-host
+    environment:
+      POSTGRES_USER: ${AA_TRUST_STORE_ADMIN_USER:?set AA_TRUST_STORE_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${AA_TRUST_STORE_ADMIN_PASSWORD:?set AA_TRUST_STORE_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${AA_TRUST_STORE_PORT:-54322}:5432"
+    volumes:
+      - trust-host-data:/var/lib/postgresql/data
+    networks: [trust-host-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+# Named volumes live inside the WSL 2 VM (ext4). Do not bind-mount NTFS folders for PostgreSQL
+# data: permissions and fsync behaviour differ and initdb can fail.
+volumes:
+  db-host-data:
+  trust-host-data:
+
+networks:
+  db-host-net:
+  trust-host-net:

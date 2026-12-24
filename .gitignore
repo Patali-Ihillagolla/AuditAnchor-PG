@@ -1,0 +1,42 @@
+# --- Secrets and local configuration (NEVER commit) ---
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.token
+*.tsr
+.keys/
+secrets/
+witness/
+
+# --- Local development PostgreSQL cluster created by scripts/dev_postgres.sh ---
+.dev-pg/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Packaging output ---
+*.zip
