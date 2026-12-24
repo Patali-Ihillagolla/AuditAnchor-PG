@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auditanchor-pg"
+version = "0.1.0"
+description = "Tamper-evident audit data management for PostgreSQL (CO3554 project) - Phase 1 foundation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: fast tests with no external services",
+    "integration: needs a reachable PostgreSQL server (skipped when unavailable)",
+    "smoke: end-to-end sanity checks of the installed tool",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "C4"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is the idiom in pytest; subprocess/tmp paths are fine in tests.
+"tests/**" = ["S101", "S105", "S106", "S603", "S607"]

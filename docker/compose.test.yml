@@ -1,0 +1,63 @@
+# AuditAnchor-PG - TEST PostgreSQL "hosts". Disposable: data lives in tmpfs and disappears
+# when the containers stop. Uses AA_TEST_* variables from .env.test and different ports,
+# container names, project name and networks than the development stack, so the two can run
+# side by side without sharing any state. See compose.dev.yml for the rationale.
+name: auditanchor-test
+
+x-postgres-common: &postgres-common
+  image: postgres:16
+  restart: "no"
+  security_opt:
+    - no-new-privileges:true
+  shm_size: 128mb
+  command:
+    - postgres
+    - -c
+    - password_encryption=scram-sha-256
+    - -c
+    - log_connections=on
+    - -c
+    - fsync=off
+
+services:
+  db-host:
+    <<: *postgres-common
+    container_name: auditanchor-test-db-host
+    environment:
+      POSTGRES_USER: ${AA_TEST_ADMIN_USER:?set AA_TEST_ADMIN_USER in .env.test}
+      POSTGRES_PASSWORD: ${AA_TEST_ADMIN_PASSWORD:?set AA_TEST_ADMIN_PASSWORD in .env.test}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${AA_TEST_DB_PORT:-54331}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [db-host-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  trust-host:
+    <<: *postgres-common
+    container_name: auditanchor-test-trust-host
+    environment:
+      POSTGRES_USER: ${AA_TEST_TRUST_STORE_ADMIN_USER:?set AA_TEST_TRUST_STORE_ADMIN_USER in .env.test}
+      POSTGRES_PASSWORD: ${AA_TEST_TRUST_STORE_ADMIN_PASSWORD:?set AA_TEST_TRUST_STORE_ADMIN_PASSWORD in .env.test}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${AA_TEST_TRUST_STORE_PORT:-54332}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [trust-host-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+networks:
+  db-host-net:
+  trust-host-net:
